@@ -59,6 +59,13 @@ const ExamPaperDetailPage = () => {
 
   // In-app direct download without opening another tab
   const handleDownload = async () => {
+    // Require login before allowing download
+    if (!user) {
+      toast.warning("Please log in to download files.");
+      navigate("/login");
+      return;
+    }
+
     try {
       toast.info("Downloading exam paper...");
 
