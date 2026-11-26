@@ -8,6 +8,7 @@ import examPapersRouter from './routes/examPapers.js';
 import communityRouter from './routes/community.js';
 import careerRouter from './routes/career.js';
 import profilesRouter from './routes/profiles.js';
+import newsRouter from './routes/news.js';
 
 dotenv.config();
 
@@ -41,6 +42,7 @@ app.use('/api/exam-papers', examPapersRouter);
 app.use('/api/community', communityRouter);
 app.use('/api/career', careerRouter);
 app.use('/api/profiles', profilesRouter);
+app.use('/api/news', newsRouter);
 
 // Root route
 app.get('/', (_req: Request, res: Response) => {
@@ -54,6 +56,7 @@ app.get('/', (_req: Request, res: Response) => {
       community: '/api/community/info',
       career: '/api/career/categories',
       profiles: '/api/profiles/:userId',
+      news: '/api/news',
     },
     docs: 'https://github.com/amrita-study-hub',
   });

@@ -582,3 +582,99 @@ export const fetchLiveHackerNews = async (): Promise<TechNewsItem[]> => {
     return [];
   }
 };
+
+export interface FetchNewsOptions {
+  category?: string;
+  search?: string;
+  refresh?: boolean;
+}
+
+export interface RealtimeNewsResult {
+  items: TechNewsItem[];
+  isLive: boolean;
+  lastUpdated: string;
+  source: "server-live" | "client-fallback";
+  provider?: string;
+  apiKeyActive?: boolean;
+}
+
+/**
+ * Fetch real-time aggregated news from Express backend service,
+ * with automatic fallback to curated + client HackerNews feed if offline.
+ */
+export const fetchRealtimeNewsFeed = async (
+  options: FetchNewsOptions = {}
+): Promise<RealtimeNewsResult> => {
+  const { category = "all", search = "", refresh = false } = options;
+
+  try {
+    const params = new URLSearchParams();
+    if (category && category !== "all") params.append("category", category);
+    if (search.trim()) params.append("q", search.trim());
+    if (refresh) params.append("refresh", "true");
+
+    const endpoint = `/api/news?${params.toString()}`;
+    const res = await fetch(endpoint, {
+      headers: { Accept: "application/json" },
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data && Array.isArray(data.data) && data.data.length > 0) {
+        // Merge with curated campus news if category matches or all
+        const serverNews: TechNewsItem[] = data.data;
+        const matchingCurated = CURATED_TECH_NEWS.filter((item) => {
+          if (category !== "all" && item.category !== category) return false;
+          if (search.trim()) {
+            const q = search.toLowerCase();
+            return (
+              item.title.toLowerCase().includes(q) ||
+              item.summary.toLowerCase().includes(q) ||
+              item.tags.some((t) => t.toLowerCase().includes(q))
+            );
+          }
+          return true;
+        });
+
+        // Interleave top curated with real-time news
+        const combined = [...serverNews];
+        for (const cur of matchingCurated) {
+          if (!combined.some((item) => item.id === cur.id || item.title === cur.title)) {
+            combined.splice(Math.min(2, combined.length), 0, cur);
+          }
+        }
+
+        return {
+          items: combined,
+          isLive: true,
+          lastUpdated: data.lastUpdated || new Date().toISOString(),
+          source: "server-live",
+          provider: data.provider,
+          apiKeyActive: data.apiKeyActive,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("Backend news service offline, falling back to local feeds:", err);
+  }
+
+  // Fallback to local curated news + direct HackerNews fetch
+  try {
+    const liveHn = await fetchLiveHackerNews();
+    const all = [...CURATED_TECH_NEWS, ...liveHn];
+    return {
+      items: all,
+      isLive: false,
+      lastUpdated: new Date().toISOString(),
+      source: "client-fallback",
+    };
+  } catch {
+    return {
+      items: CURATED_TECH_NEWS,
+      isLive: false,
+      lastUpdated: new Date().toISOString(),
+      source: "client-fallback",
+    };
+  }
+};
+
